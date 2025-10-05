@@ -16,6 +16,10 @@ import { healthCheckHandler, simpleHealthHandler, readinessHandler } from './uti
 import { jobProcessor, registerBuiltInProcessors } from './utils/job-processor';
 import { ErrorRecoveryService } from './utils/error-recovery';
 import { redisService } from './services/redis';
+import { websocketService } from './services/websocket-service';
+import { conversionService } from './services/conversion-service';
+import { enhancedRedisService } from './services/enhanced-redis-service';
+import { streamFileService } from './services/stream-file-service';
 
 // Load environment variables from .env file
 config();
@@ -44,12 +48,12 @@ app.use(
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         "script-src": ["'self'"],
+        "img-src": ["'self'", "data:", "blob:"],
         "script-src-elem": ["'self'"],
         "worker-src": ["'self'", "blob:"],
         "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         "style-src-elem": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
-        "img-src": ["'self'", "data:", "blob:"],
         "connect-src": ["'self'", "wss:"],
       },
     } : {
@@ -160,11 +164,24 @@ app.use((req, res, next) => {
 
   // Handle WebSocket upgrade requests
   server.on('upgrade', (request, socket, head) => {
-    const { pathname } = new URL(request.url || '', `http://${request.headers.host}`);
+    const { pathname, search } = new URL(request.url || '', `http://${request.headers.host}`);
     
-    // Allow Vite HMR WebSocket upgrades
-    if (pathname.includes('?token=')) {
-      return; // Let Vite handle its own upgrade
+    // In development, allow Vite HMR WebSocket upgrades - they use token-based authentication
+    if (process.env.NODE_ENV === 'development' && search && search.includes('token=')) {
+      // This is a Vite HMR connection - let it pass through completely
+      // Do not interfere with these connections at all
+      return;
+    }
+    
+    // Only handle /ws path for our application's WebSocket service
+    if (pathname === '/ws') {
+      // Let the WebSocketServer handle /ws connections automatically
+      return;
+    }
+    
+    // For unknown WebSocket paths that aren't Vite HMR, close the connection
+    if (!search || !search.includes('token=')) {
+      socket.destroy();
     }
   });
 
@@ -265,6 +282,30 @@ app.use((req, res, next) => {
       registerBuiltInProcessors();
       await jobProcessor.startProcessing();
       log('Job processor started');
+
+      // Initialize WebSocket service
+      log('Initializing WebSocket service...');
+      websocketService.initialize(server);
+      log('WebSocket service initialized');
+
+      // Initialize conversion service (will wait for LibreOffice)
+      log('Initializing conversion service...');
+      // Conversion service initializes automatically
+      log('Conversion service ready');
+
+      // Start temp file cleanup scheduler
+      log('Starting file cleanup scheduler...');
+      setInterval(async () => {
+        try {
+          const cleaned = await streamFileService.cleanupTempFiles();
+          if (cleaned > 0) {
+            log(`Cleaned up ${cleaned} temp files`);
+          }
+        } catch (error) {
+          console.warn('Temp file cleanup error:', error);
+        }
+      }, 3600000).unref(); // Every hour
+      log('File cleanup scheduler started');
     } catch (error) {
       console.error('Error initializing enhanced services:', error);
     }
@@ -307,10 +348,34 @@ app.use((req, res, next) => {
             console.warn('Could not stop email sync service:', e);
           }
           
+          // Shutdown WebSocket service
+          try {
+            websocketService.shutdown();
+            log('WebSocket service stopped');
+          } catch (e) {
+            console.warn('Could not stop WebSocket service:', e);
+          }
+
+          // Shutdown conversion service
+          try {
+            await conversionService.shutdown();
+            log('Conversion service stopped');
+          } catch (e) {
+            console.warn('Could not stop conversion service:', e);
+          }
+
           // Close Redis connections (pool)
           if (redisService) {
             await redisService.cleanup();
             log('Redis connections closed');
+          }
+
+          // Close enhanced Redis service
+          try {
+            await enhancedRedisService.cleanup();
+            log('Enhanced Redis service stopped');
+          } catch (e) {
+            console.warn('Could not stop enhanced Redis service:', e);
           }
           
           log('Graceful shutdown completed');
@@ -341,8 +406,12 @@ app.use((req, res, next) => {
 
   process.on('uncaughtException', (err) => {
     console.error('Uncaught Exception:', err instanceof Error ? err.stack || err.message : err);
-    // exit after logging
-    process.exit(1);
+    // In development, log but don't exit immediately
+    if (process.env.NODE_ENV === 'production') {
+      process.exit(1);
+    } else {
+      console.warn('Development mode: continuing after uncaught exception...');
+    }
   });
 
   // Initialize OAuth services

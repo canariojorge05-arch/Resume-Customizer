@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Postgres-PostgreSQL-blue?logo=postgresql" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Tailwind-TailwindCSS-blue?logo=tailwindcss" alt="Tailwind CSS" />
   <img src="https://img.shields.io/badge/Drizzle-ORM-orange" alt="Drizzle ORM" />
-  <img src="https://img.shields.io/badge/TinyMCE-Editor-red" alt="TinyMCE" />
+  <img src="https://img.shields.io/badge/CKEditor-Editor-red" alt="CKEditor" />
   <img src="https://img.shields.io/badge/Google_Drive-Integration-yellow?logo=googledrive" alt="Google Drive" />
 </div>
 
@@ -18,29 +18,47 @@
 
 ## ✨ **Key Features**
 
-### 📝 **Advanced Resume Editor**
-- **WYSIWYG Editor**: TinyMCE-based editor with MS Word-like functionality
+### � **DOCX Processing System**
+
+- **Complete Processing Pipeline**: Upload → Convert → Edit → Export workflow
+- **LibreOffice Integration**: High-fidelity document conversion
+- **Style Preservation**: Maintains original document formatting
+- **Real-time Collaboration**: Multiple users can edit simultaneously
+- **Automatic Backup**: Version control and document history
+
+For detailed documentation about the DOCX processing system:
+
+- See [DOCX Processing System](DOCX_PROCESSING_SYSTEM.md)
+- See [DOCX Environment Configuration](DOCX_ENV_CONFIG.md)
+
+### �📝 **Advanced Resume Editor**
+
+- **WYSIWYG Editor**: CKEditor-based editor with MS Word-like functionality
 - **Real DOCX Compatibility**: Upload, edit, and export genuine DOCX files
 - **Live Preview**: Real-time document preview with accurate formatting
 - **Template Library**: Professional resume templates with customizable themes
 
 ### 🤖 **AI-Powered Analysis**
+
 - **Tech Stack Detection**: Automatic identification and categorization of technical skills
 - **Content Suggestions**: AI-assisted bullet point generation and optimization
 - **Smart Grouping**: Intelligent organization of experience points by technology
 
 ### ☁️ **Cloud Integration**
+
 - **Google Drive Sync**: Direct file access from Google Drive with OAuth 2.0
 - **Multi-Source Upload**: Support for local files and cloud storage
 - **Seamless Workflow**: Unified processing pipeline for all file sources
 
 ### 🔐 **Enterprise Security**
+
 - **JWT Authentication**: Secure token-based authentication with refresh tokens
 - **Rate Limiting**: Advanced rate limiting with IP-based restrictions
 - **Account Security**: Failed login tracking, account lockout, and 2FA support
 - **Activity Logging**: Comprehensive audit trails and user activity tracking
 
 ### 📊 **Marketing & CRM Module**
+
 - **Requirements Management**: Track job requirements and application status
 - **Interview Scheduling**: Comprehensive interview management system
 - **Email Threading**: Organized email communication tracking
@@ -59,6 +77,7 @@ For design notes about DOCX handling see `MS_WORD_INTEGRATION.md`. For productio
 ## 🏗️ **Architecture Overview**
 
 ### **Frontend (React + TypeScript)**
+
 - **Modern React 18**: Hooks, Suspense, and Error Boundaries
 - **TypeScript 5**: Full type safety with shared schemas
 - **Tailwind CSS + Radix UI**: Modern, accessible component library
@@ -66,6 +85,7 @@ For design notes about DOCX handling see `MS_WORD_INTEGRATION.md`. For productio
 - **Vite**: Lightning-fast development and optimized builds
 
 ### **Backend (Express + TypeScript)**
+
 - **Express.js**: RESTful API with comprehensive middleware
 - **Drizzle ORM**: Type-safe database operations with PostgreSQL
 - **Passport.js**: Authentication strategies and session management
@@ -73,12 +93,14 @@ For design notes about DOCX handling see `MS_WORD_INTEGRATION.md`. For productio
 - **Helmet**: Security headers and CSRF protection
 
 ### **Database (PostgreSQL)**
+
 - **Optimized Schema**: Proper indexing and relationships
 - **Migration System**: Version-controlled database changes
 - **Activity Tracking**: Comprehensive audit logs
 - **Rate Limiting**: Database-backed request throttling
 
 ### **Document Processing**
+
 - **Mammoth.js**: DOCX to HTML conversion with style preservation
 - **docx Library**: High-fidelity DOCX generation and export
 - **Streaming Processing**: Memory-efficient handling of large files
@@ -102,17 +124,20 @@ For design notes about DOCX handling see `MS_WORD_INTEGRATION.md`. For productio
 ## 📋 **Prerequisites**
 
 ### **System Requirements**
+
 - **Node.js 18+** (LTS recommended) - [Download](https://nodejs.org/)
 - **PostgreSQL 13+** (local or remote) - [Download](https://www.postgresql.org/download/)
 - **Git** - [Download](https://git-scm.com/downloads)
 - **npm/pnpm/yarn** (npm comes with Node.js)
 
 ### **Optional Services**
+
 - **Redis** (for enhanced session management and caching)
 - **Google Cloud Console** (for Google Drive integration)
 - **SMTP Server** (for email functionality)
 
 ### **Development Tools**
+
 - **VS Code** with TypeScript and Tailwind CSS extensions
 - **PostgreSQL client** (pgAdmin, DBeaver, or CLI)
 - **Postman/Insomnia** (for API testing)
@@ -349,13 +374,16 @@ If anything in this README is out of date or missing for your environment, tell 
 ## 🚀 **Enhancement Roadmap**
 
 ### **Phase 1: Testing & Quality (Priority: HIGH)**
+
 - [ ] **Unit Testing Suite**
+
   - Jest + React Testing Library setup
   - Component testing for critical UI elements
   - Business logic testing for DOCX processing
   - API endpoint testing with Supertest
 
 - [ ] **Integration Testing**
+
   - Database integration tests
   - Authentication flow testing
   - File upload/processing pipeline tests
@@ -367,13 +395,16 @@ If anything in this README is out of date or missing for your environment, tell 
   - Cross-browser compatibility testing
 
 ### **Phase 2: Developer Experience (Priority: HIGH)**
+
 - [ ] **API Documentation**
+
   - OpenAPI/Swagger integration
   - Interactive API explorer
   - Request/response examples
   - Authentication documentation
 
 - [ ] **CI/CD Pipeline**
+
   - GitHub Actions workflow
   - Automated testing on PR
   - Security scanning (CodeQL, Snyk)
@@ -386,13 +417,16 @@ If anything in this README is out of date or missing for your environment, tell 
   - Automated changelog generation
 
 ### **Phase 3: Performance & Monitoring (Priority: MEDIUM)**
+
 - [ ] **Caching Strategy**
+
   - Redis integration for sessions
   - API response caching
   - DOCX processing result caching
   - CDN integration for static assets
 
 - [ ] **Monitoring & Observability**
+
   - Application Performance Monitoring (APM)
   - Error tracking with Sentry
   - Structured logging with Winston
@@ -406,7 +440,9 @@ If anything in this README is out of date or missing for your environment, tell 
   - Service worker for offline functionality
 
 ### **Phase 4: User Experience (Priority: MEDIUM)**
+
 - [ ] **Accessibility Improvements**
+
   - ARIA labels and roles
   - Keyboard navigation support
   - Screen reader compatibility
@@ -414,6 +450,7 @@ If anything in this README is out of date or missing for your environment, tell 
   - Focus management
 
 - [ ] **Enhanced UI/UX**
+
   - Loading states and skeleton screens
   - Progressive web app (PWA) features
   - Dark mode support
@@ -427,13 +464,16 @@ If anything in this README is out of date or missing for your environment, tell 
   - Bulk operations for multiple resumes
 
 ### **Phase 5: Scalability & Enterprise (Priority: LOW)**
+
 - [ ] **Internationalization**
+
   - Multi-language support with react-i18next
   - Localized resume templates
   - RTL language support
   - Currency and date formatting
 
 - [ ] **Enterprise Features**
+
   - Multi-tenant architecture
   - Role-based access control (RBAC)
   - Single Sign-On (SSO) integration
@@ -447,7 +487,9 @@ If anything in this README is out of date or missing for your environment, tell 
   - Multi-region deployment
 
 ### **Security Enhancements**
+
 - [ ] **Advanced Security**
+
   - Content Security Policy (CSP) hardening
   - SQL injection prevention auditing
   - XSS protection improvements
@@ -464,17 +506,17 @@ If anything in this README is out of date or missing for your environment, tell 
 
 ## 📊 **Current Status**
 
-| Category | Status | Coverage |
-|----------|--------|----------|
-| **Core Features** | ✅ Complete | 100% |
-| **Authentication** | ✅ Complete | 95% |
-| **DOCX Processing** | ✅ Complete | 90% |
-| **Google Drive** | ✅ Complete | 85% |
-| **Marketing Module** | ✅ Complete | 90% |
-| **Testing** | ⚠️ Partial | 20% |
-| **Documentation** | ⚠️ Partial | 60% |
-| **Monitoring** | ❌ Missing | 0% |
-| **CI/CD** | ❌ Missing | 0% |
+| Category             | Status      | Coverage |
+| -------------------- | ----------- | -------- |
+| **Core Features**    | ✅ Complete | 100%     |
+| **Authentication**   | ✅ Complete | 95%      |
+| **DOCX Processing**  | ✅ Complete | 90%      |
+| **Google Drive**     | ✅ Complete | 85%      |
+| **Marketing Module** | ✅ Complete | 90%      |
+| **Testing**          | ⚠️ Partial  | 20%      |
+| **Documentation**    | ⚠️ Partial  | 60%      |
+| **Monitoring**       | ❌ Missing  | 0%       |
+| **CI/CD**            | ❌ Missing  | 0%       |
 
 ---
 

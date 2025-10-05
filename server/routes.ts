@@ -12,6 +12,7 @@ import adminActivityRoutes from "./routes/adminActivityRoutes";
 import googleDriveRoutes from "./routes/googleDriveRoutes";
 import marketingRoutes from "./routes/marketingRoutes";
 import emailEnhancementsRoutes from "./routes/emailEnhancementsRoutes";
+import conversionRoutes from "./routes/conversionRoutes";
 import { eq, and } from "drizzle-orm";
 import { ActivityTracker } from "./utils/activityTracker";
 import multer from "multer";
@@ -448,6 +449,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Google Drive integration routes
   app.use('/api/google-drive', (await import('./routes/googleDriveRoutes')).default);
+
+  // Document conversion routes
+  app.use('/api/conversion', conversionRoutes);
 
   app.post('/api/auth/register', async (req, res) => {
     try {

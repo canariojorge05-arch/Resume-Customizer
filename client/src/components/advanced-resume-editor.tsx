@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Button } from '../components/ui/button';
 import {
   Select,
@@ -9,6 +9,8 @@ import {
 } from '../components/ui/select';
 import { Separator } from '../components/ui/separator';
 import { Badge } from '../components/ui/badge';
+import { Progress } from '../components/ui/progress';
+import { toast } from 'sonner';
 import {
   Bold,
   Italic,
@@ -31,35 +33,15 @@ import {
   FileText,
   Eye,
   Save,
+  Upload,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
-import { Editor } from '@tinymce/tinymce-react';
+import { CKEditor } from '@ckeditor/ckeditor5-react';
+import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
-// Self-host TinyMCE (prevent CDN load)
-import tinymce from 'tinymce/tinymce';
-import 'tinymce/icons/default';
-import 'tinymce/models/dom';
-// Core UI and content styles
-import 'tinymce/skins/ui/oxide/skin.css';
-import 'tinymce/skins/ui/oxide/content.css';
-import 'tinymce/skins/content/default/content.css';
-// Common plugins
-import 'tinymce/plugins/advlist';
-import 'tinymce/plugins/autolink';
-import 'tinymce/plugins/lists';
-import 'tinymce/plugins/link';
-import 'tinymce/plugins/image';
-import 'tinymce/plugins/charmap';
-import 'tinymce/plugins/preview';
-import 'tinymce/plugins/anchor';
-import 'tinymce/plugins/searchreplace';
-import 'tinymce/plugins/visualblocks';
-import 'tinymce/plugins/code';
-import 'tinymce/plugins/fullscreen';
-import 'tinymce/plugins/insertdatetime';
-import 'tinymce/plugins/media';
-import 'tinymce/plugins/table';
-import 'tinymce/plugins/help';
-import 'tinymce/plugins/wordcount';
 
 import type { Resume as SharedResume, PointGroup as SharedPointGroup } from '@shared/schema';
 
@@ -81,7 +63,6 @@ export default function AdvancedResumeEditor({
   onSave,
 }: AdvancedResumeEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
-  const tinymceRef = useRef<any>(null);
   const [documentStats, setDocumentStats] = useState({
     pages: 1,
     words: 0,
@@ -100,6 +81,7 @@ export default function AdvancedResumeEditor({
 
   const [showStylePanel, setShowStylePanel] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isPollingForContent, setIsPollingForContent] = useState(false);
 
   // Enhanced document stats calculation
   useEffect(() => {
@@ -131,12 +113,86 @@ export default function AdvancedResumeEditor({
     } else if (!content && resume.originalContent) {
       // If we have original DOCX content, use it
       onContentChange(resume.originalContent);
+    } else if (!content && resume.status === 'uploaded') {
+      // If resume is still being processed, show processing message and start polling
+      const processingContent = `
+<div style="font-family: Calibri, sans-serif; font-size: 11pt; line-height: 1.15; margin: 0; padding: 40px; max-width: 8.5in; background: white; text-align: center;">
+  <div style="padding: 60px 20px; border: 2px dashed #ccc; border-radius: 12px; background: #f9f9f9;">
+    <div style="margin-bottom: 20px;">
+      <div style="display: inline-block; width: 40px; height: 40px; border: 4px solid #0066cc; border-top: 4px solid transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+    </div>
+    <h2 style="color: #0066cc; margin-bottom: 12px; font-size: 18pt;">Processing Your Resume</h2>
+    <p style="color: #666; margin-bottom: 16px; font-size: 12pt;">We're converting your DOCX file to an editable format...</p>
+    <p style="color: #888; font-size: 10pt;">This usually takes a few seconds. Please wait or refresh the page.</p>
+  </div>
+</div>
+<style>
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>`;
+      onContentChange(processingContent);
+      
+      // Start polling for content if not already polling
+      if (!isPollingForContent) {
+        setIsPollingForContent(true);
+        pollForResumeContent();
+      }
     } else if (!content) {
       // Fallback to default template
       const defaultContent = generateDefaultResumeContent();
       onContentChange(defaultContent);
     }
   }, [resume, content, onContentChange]);
+
+  // Poll for resume content updates
+  const pollForResumeContent = useCallback(async () => {
+    let attempts = 0;
+    const maxAttempts = 30; // Poll for up to 30 seconds
+    
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/resumes/${resume.id}`, {
+          credentials: 'include',
+        });
+        
+        if (response.ok) {
+          const updatedResume = await response.json();
+          
+          // Check if processing is complete
+          if (updatedResume.status === 'ready' && updatedResume.customizedContent) {
+            setIsPollingForContent(false);
+            onContentChange(updatedResume.customizedContent);
+            toast.success('Your resume has been processed and is ready to edit!');
+            return;
+          } else if (updatedResume.status === 'error') {
+            setIsPollingForContent(false);
+            toast.error('Failed to process your resume. Please try uploading again.');
+            return;
+          }
+        }
+        
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 1000); // Poll every second
+        } else {
+          setIsPollingForContent(false);
+          toast.warning('Resume processing is taking longer than expected. Please refresh the page.');
+        }
+      } catch (error) {
+        console.error('Error polling for resume content:', error);
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 2000); // Wait longer on error
+        } else {
+          setIsPollingForContent(false);
+        }
+      }
+    };
+    
+    poll();
+  }, [resume.id, onContentChange]);
 
   const generateDefaultResumeContent = () => {
     return `
@@ -237,40 +293,11 @@ export default function AdvancedResumeEditor({
     }
   };
 
-  // Map existing toolbar actions to TinyMCE when available
-  const execEditorCommand = useCallback((cmd: string, value?: string) => {
-    const map: Record<string, string> = {
-      bold: 'Bold',
-      italic: 'Italic',
-      underline: 'Underline',
-      insertUnorderedList: 'InsertUnorderedList',
-      insertOrderedList: 'InsertOrderedList',
-      justifyLeft: 'JustifyLeft',
-      justifyCenter: 'JustifyCenter',
-      justifyRight: 'JustifyRight',
-      justifyFull: 'JustifyFull',
-      undo: 'Undo',
-      redo: 'Redo',
-    };
-    const editor = tinymceRef.current;
-    if (editor && editor.execCommand) {
-      const mapped = map[cmd] || cmd;
-      try {
-        editor.execCommand(mapped, false, value);
-        editor.focus();
-        return true;
-      } catch {}
-    }
-    return false;
-  }, []);
 
   const execCommand = (command: string, value?: string) => {
-    const ok = execEditorCommand(command, value);
-    if (!ok) {
-      document.execCommand(command, false, value);
-      editorRef.current?.focus();
-      updateCurrentStyle();
-    }
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    updateCurrentStyle();
   };
 
   const updateCurrentStyle = () => {
@@ -297,17 +324,8 @@ export default function AdvancedResumeEditor({
   };
 
   const handleFontSizeChange = (size: string) => {
-    const editor = tinymceRef.current;
-    if (editor) {
-      try {
-        editor.execCommand('FontSize', false, size);
-      } catch {}
-      editor.focus();
-      setCurrentStyle((prev) => ({ ...prev, fontSize: size }));
-      return;
-    }
     execCommand('fontSize', '3');
-    // Then apply the actual size via CSS
+    // Apply the actual size via CSS
     const selection = window.getSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
@@ -326,15 +344,6 @@ export default function AdvancedResumeEditor({
   };
 
   const handleFontFamilyChange = (family: string) => {
-    const editor = tinymceRef.current;
-    if (editor) {
-      try {
-        editor.execCommand('FontName', false, family);
-      } catch {}
-      editor.focus();
-      setCurrentStyle((prev) => ({ ...prev, fontFamily: family }));
-      return;
-    }
     execCommand('fontName', family);
     setCurrentStyle((prev) => ({ ...prev, fontFamily: family }));
   };
@@ -352,13 +361,8 @@ export default function AdvancedResumeEditor({
       </tr>
     </table>
     `;
-    const editor = tinymceRef.current;
-    if (editor && editor.insertContent) {
-      editor.insertContent(tableHTML);
-    } else {
-      document.execCommand('insertHTML', false, tableHTML);
-      handleEditorInput();
-    }
+    document.execCommand('insertHTML', false, tableHTML);
+    handleEditorInput();
   };
 
   const togglePreview = () => {
@@ -535,32 +539,69 @@ export default function AdvancedResumeEditor({
 
             {/* Document */}
             <div className="bg-white shadow-lg rounded-lg border border-gray-200">
-              <Editor
-                apiKey="no-api-key"
-                onInit={(_evt: any, editor: any) => (tinymceRef.current = editor)}
-                value={content}
-                onEditorChange={(html: string) => onContentChange(html)}
-                init={{
-                  height: 900,
-                  menubar: false,
-                  plugins: [
-                    'advlist', 'lists', 'link', 'image', 'table', 'code', 'fullscreen', 'preview', 'searchreplace', 'wordcount'
-                  ],
-                  toolbar:
-                    'undo redo | blocks | fontfamily fontsize | bold italic underline | ' +
-                    'alignleft aligncenter alignright alignjustify | bullist numlist | ' +
-                    'table image | removeformat | code fullscreen',
-                  content_style: `
-                    body { background: #f3f4f6; }
-                    .doc-page { width: 8.5in; min-height: 11in; margin: 0 auto; padding: 1in; background: #ffffff; font-family: Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.15; }
-                    img { max-width: 100%; height: auto; }
-                    table { width: 100%; border-collapse: collapse; }
-                    td, th { border: 1px solid #ddd; padding: 4px; }
-                    h1,h2,h3 { margin-top: 0.5em; }
-                    ul,ol { margin-left: 1.2em; }
-                  `,
-                  valid_elements: '*[*]',
-                  extended_valid_elements: 'img[class|src|alt|width|height|style],table[class|style],td[class|style],th[class|style],span[class|style],div[class|style]'
+              <CKEditor
+                editor={ClassicEditor}
+                data={content || ''}
+                onChange={(event, editor) => {
+                  const data = editor.getData();
+                  onContentChange(data);
+                }}
+                config={{
+                  toolbar: {
+                    items: [
+                      'heading',
+                      '|',
+                      'bold',
+                      'italic',
+                      'underline',
+                      '|',
+                      'fontSize',
+                      'fontFamily',
+                      'fontColor',
+                      'fontBackgroundColor',
+                      '|',
+                      'alignment',
+                      '|',
+                      'numberedList',
+                      'bulletedList',
+                      '|',
+                      'outdent',
+                      'indent',
+                      '|',
+                      'insertTable',
+                      'tableColumn',
+                      'tableRow',
+                      'mergeTableCells',
+                      '|',
+                      'link',
+                      'insertImage',
+                      '|',
+                      'undo',
+                      'redo'
+                    ]
+                  },
+                  fontSize: {
+                    options: [9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72]
+                  },
+                  fontFamily: {
+                    options: [
+                      'default',
+                      'Arial, Helvetica, sans-serif',
+                      'Courier New, Courier, monospace',
+                      'Georgia, serif',
+                      'Lucida Sans Unicode, Lucida Grande, sans-serif',
+                      'Tahoma, Geneva, sans-serif',
+                      'Times New Roman, Times, serif',
+                      'Trebuchet MS, Helvetica, sans-serif',
+                      'Verdana, Geneva, sans-serif'
+                    ]
+                  },
+                  table: {
+                    contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells']
+                  },
+                  image: {
+                    toolbar: ['imageTextAlternative', 'imageStyle:full', 'imageStyle:side']
+                  }
                 }}
               />
             </div>

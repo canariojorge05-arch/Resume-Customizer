@@ -526,32 +526,79 @@ export const jobProcessor = BackgroundJobProcessor.getInstance();
 
 // Built-in job processors for common tasks
 export const registerBuiltInProcessors = () => {
-  // Basic file processing job (for tech stack analysis)
+  // DOCX to HTML conversion job using LibreOffice service
   jobProcessor.registerProcessor('process_docx', async (job: JobData): Promise<JobResult> => {
     const startTime = performance.now();
     
     try {
       const { resumeId, userId } = job.payload;
       
-      // This job now only updates the resume status to indicate it's ready for tech stack processing
-      // The actual content extraction is no longer performed
-      console.log(`Processing resume ${resumeId} for user ${userId} - marking as ready for tech stack analysis`);
+      console.log(`Converting DOCX to HTML for resume ${resumeId} (user ${userId})`);
       
-      // Simulate minimal processing time
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Get resume data to access the file
+      const { storage } = await import('../storage');
+      const resume = await storage.getResumeById(resumeId);
       
-      const result = {
-        message: 'Resume ready for tech stack processing',
-        resumeId,
-        userId
-      };
-
-      return {
-        success: true,
-        result,
-        processingTime: performance.now() - startTime
-      };
+      if (!resume) {
+        throw new Error(`Resume not found: ${resumeId}`);
+      }
+      
+      if (!resume.originalPath) {
+        throw new Error(`No file path found for resume: ${resumeId}`);
+      }
+      
+      // Read the DOCX file
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      const filePath = path.resolve(process.cwd(), resume.originalPath);
+      
+      try {
+        const fileBuffer = await fs.readFile(filePath);
+        
+        // Use LibreOffice conversion service
+        const { conversionService } = await import('../services/conversion-service');
+        const conversionResult = await conversionService.convertDocxToHtml(fileBuffer, {
+          preserveStyles: true,
+          filename: resume.fileName
+        });
+        
+        if (conversionResult.success && conversionResult.data) {
+          // Update resume with converted HTML content
+          await storage.updateResumeContent(resumeId, conversionResult.data as string);
+          await storage.updateResumeStatus(resumeId, "ready");
+          
+          console.log(`✅ Successfully converted DOCX to HTML for resume ${resumeId}`);
+          
+          return {
+            success: true,
+            result: {
+              message: 'DOCX converted to HTML successfully',
+              resumeId,
+              userId,
+              contentLength: (conversionResult.data as string).length
+            },
+            processingTime: performance.now() - startTime
+          };
+        } else {
+          throw new Error(conversionResult.error || 'Conversion failed');
+        }
+        
+      } catch (fileError) {
+        console.error(`Failed to read DOCX file for resume ${resumeId}:`, fileError);
+        throw new Error(`Failed to read DOCX file: ${fileError instanceof Error ? fileError.message : 'Unknown error'}`);
+      }
+      
     } catch (error) {
+      console.error(`DOCX processing failed for job ${job.id}:`, error);
+      
+      // Update resume status to indicate failure
+      try {
+        const { storage } = await import('../storage');
+        await storage.updateResumeStatus(job.payload.resumeId, "error");
+      } catch (statusError) {
+        console.error('Failed to update resume status to error:', statusError);
+      }
+      
       return {
         success: false,
         error: getErrorMessage(error),

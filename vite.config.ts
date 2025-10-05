@@ -12,6 +12,16 @@ const isProd = process.env.NODE_ENV === 'production';
 const imageminFactory: any = (viteImagemin as any)?.default ?? (viteImagemin as any);
 
 export default defineConfig({
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV),
+    'process.env': '{}',
+    global: 'globalThis'
+  },
+  envPrefix: ['VITE_'],
+  
+  optimizeDeps: {
+    include: ['@ckeditor/ckeditor5-react', '@ckeditor/ckeditor5-build-classic'],
+  },
   plugins: [
     react({
       jsxRuntime: 'automatic',
@@ -65,8 +75,17 @@ export default defineConfig({
         safari10: true,
       },
     },
+    commonjsOptions: {
+      transformMixedEsModules: true,
+    },
     rollupOptions: {
+      external: (id: string) => {
+        // Don't bundle puppeteer in production
+        if (process.env.NODE_ENV === 'production' && id.includes('puppeteer-core')) return true;
+        return false;
+      },
       output: {
+        globals: {},
         manualChunks: {
           // React core
           'vendor-react': ['react', 'react-dom'],
@@ -76,6 +95,8 @@ export default defineConfig({
           'vendor-docs': ['html2canvas', 'jspdf', 'jszip'],
           // Query and state
           'vendor-query': ['@tanstack/react-query'],
+          // Editor
+          'vendor-editor': ['@ckeditor/ckeditor5-react', '@ckeditor/ckeditor5-build-classic'],
           // Forms and validation
           'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'zod'],
           // Motion and animations
@@ -100,10 +121,6 @@ export default defineConfig({
           return `assets/[name]-[hash][extname]`;
         },
       },
-      external: (id) => {
-        // Don't bundle these in production
-        return id.includes('puppeteer-core') && process.env.NODE_ENV === 'production';
-      },
     },
     chunkSizeWarningLimit: 1000,
   },
@@ -113,10 +130,10 @@ export default defineConfig({
       deny: ["**/.*"],
     },
     hmr: {
-      protocol: 'ws',
-      host: 'localhost',
-      port: 24678, // Different port for HMR
-      timeout: 30000,
+      port: 24678, // Different port for HMR to avoid conflicts
+      clientPort: 24678, // Ensure client connects to the correct port
     },
+    host: 'localhost',
+    strictPort: false,
   },
 });

@@ -53,15 +53,14 @@ export async function setupVite(app: Express, server: Server) {
 
   const port = parseInt(process.env.PORT || '5000', 10);
   
-  // Correctly shape Vite's server options (no nested `server` inside `server`)
+  // Correctly shape Vite's server options for development
   const serverOptions = {
     middlewareMode: true,
     hmr: {
-      server,
-      path: '/',
-      timeout: 30000,
+      port: 24678,
+      host: 'localhost',
     },
-    allowedHosts: true as const,
+    host: 'localhost',
   };
 
   const vite = await createViteServer({
@@ -80,15 +79,8 @@ export async function setupVite(app: Express, server: Server) {
     appType: "custom",
   });
 
-  // Attach HMR to the existing HTTP server so origin stays the same (avoids CSP issues)
-  try {
-    (vite.config.server as any).hmr = { ...(vite.config.server as any).hmr, server };
-    const addrInfo: any = (server as any).address ? (server as any).address() : null;
-    const boundPort = (addrInfo && addrInfo.port) ? addrInfo.port : process.env.PORT || 'unknown';
-    console.log(`[vite-dev] HMR attached to parent HTTP server on port: ${boundPort}`);
-  } catch (e) {
-    // non-fatal
-  }
+  // HMR will use its own port (24678) to avoid conflicts with WebSocket services
+  console.log(`[vite-dev] HMR configured on separate port: 24678`);
 
   // Development-time diagnostic: log server address and HMR config so we
   // can verify the WebSocket URL generation and detect misconfiguration

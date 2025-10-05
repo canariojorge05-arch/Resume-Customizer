@@ -131,8 +131,8 @@ export const config = {
     monitoring: {
       enabled: process.env.REDIS_MONITORING_ENABLED !== 'false',
       checkInterval: parseInt(process.env.REDIS_HEALTH_CHECK_INTERVAL || '30000'), // 30 seconds
-      latencyWarningThreshold: parseInt(process.env.REDIS_LATENCY_WARNING || '100'), // 100ms
-      latencyCriticalThreshold: parseInt(process.env.REDIS_LATENCY_CRITICAL || '500'), // 500ms
+      latencyWarningThreshold: parseInt(process.env.REDIS_LATENCY_WARNING || '1000'), // 1000ms for dev
+      latencyCriticalThreshold: parseInt(process.env.REDIS_LATENCY_CRITICAL || '2000'), // 2000ms for dev
     },
     // Cluster settings (for future scaling)
     cluster: {
